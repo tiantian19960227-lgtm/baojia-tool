@@ -179,9 +179,9 @@
             </div>
         </div>
         <div class="input-row">
-            <label>中标价</label>
+            <label>中标价 (选填)</label>
             <div class="input-box">
-                <input type="number" id="bid" placeholder="输入金额" oninput="liveCalculateY()">
+                <input type="number" id="bid" placeholder="如无则留空" oninput="liveCalculateY()">
                 <span class="unit">元</span>
             </div>
         </div>
@@ -206,7 +206,7 @@
 
     <div class="result-container" id="resultContainer">
         
-        <div class="result-card">
+        <div class="result-card" id="cardAlgo1">
             <div class="card-title">
                 <span>算法一：成本价顺推</span>
             </div>
@@ -223,7 +223,7 @@
             </div>
         </div>
 
-        <div class="result-card alt">
+        <div class="result-card alt" id="cardAlgo2">
             <div class="card-title">
                 <span>算法二：中标价倒推</span>
             </div>
@@ -260,26 +260,28 @@
 
     function calculate() {
         const cost = parseFloat(document.getElementById('cost').value);
-        const bid = parseFloat(document.getElementById('bid').value);
+        const bidStr = document.getElementById('bid').value; 
+        const bid = parseFloat(bidStr);
         const retainInput = parseFloat(document.getElementById('retain').value);
 
-        if (isNaN(cost) || isNaN(bid) || isNaN(retainInput)) {
-            alert("请完整填写成本价、中标价和留点数值！");
-            return;
-        }
-        if (bid <= 0) {
-            alert("中标价必须大于0！");
+        // 校验：现在中标价不是必填项了，但成本和留点必须填
+        if (isNaN(cost) || isNaN(retainInput)) {
+            alert("请至少填写『成本价』和『我司留点』！");
             return;
         }
         if (retainInput >= 100) {
             alert("我司留点不能大于或等于100%！");
             return;
         }
+        // 校验：如果手动填了中标价，那么它必须是个大于0的正常数字
+        if (bidStr !== "" && (!isNaN(bid) && bid <= 0)) {
+            alert("中标价必须大于0！如果没有中标价请直接留空。");
+            return;
+        }
 
         const x = retainInput / 100;
-        const y = (bid - cost) / bid; 
 
-        // ===== 算法一：成本价顺推 =====
+        // ===== 算法一：成本价顺推 (不管有没有中标价，只要有成本和留点就一定算) =====
         const sellPrice1 = cost / (1 - x);
         let sellMargin1 = 0;
         if (sellPrice1 > 0) {
@@ -288,16 +290,24 @@
 
         document.getElementById('res1-price').innerText = sellPrice1.toFixed(2) + ' 元';
         document.getElementById('res1-margin').innerText = (sellMargin1 * 100).toFixed(2) + '%';
+        document.getElementById('cardAlgo1').style.display = 'block';
 
-        // ===== 算法二：中标价倒推 =====
-        const sellPrice2 = bid * (1 - (y - x));
-        let sellMargin2 = 0;
-        if (sellPrice2 > 0) {
-            sellMargin2 = (sellPrice2 - cost) / sellPrice2;
+        // ===== 算法二：中标价倒推 (只有当正常填写了中标价时，才会计算和显示) =====
+        const cardAlgo2 = document.getElementById('cardAlgo2');
+        if (bidStr !== "" && !isNaN(bid) && bid > 0) {
+            const y = (bid - cost) / bid; 
+            const sellPrice2 = bid * (1 - (y - x));
+            let sellMargin2 = 0;
+            if (sellPrice2 > 0) {
+                sellMargin2 = (sellPrice2 - cost) / sellPrice2;
+            }
+            
+            document.getElementById('res2-price').innerText = sellPrice2.toFixed(2) + ' 元';
+            document.getElementById('res2-margin').innerText = (sellMargin2 * 100).toFixed(2) + '%';
+            cardAlgo2.style.display = 'block'; // 显示算法二卡片
+        } else {
+            cardAlgo2.style.display = 'none'; // 如果没填中标价，就隐藏算法二卡片
         }
-        
-        document.getElementById('res2-price').innerText = sellPrice2.toFixed(2) + ' 元';
-        document.getElementById('res2-margin').innerText = (sellMargin2 * 100).toFixed(2) + '%';
 
         document.getElementById('resultContainer').style.display = 'block';
     }
