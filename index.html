@@ -12,7 +12,6 @@
             padding: 16px;
             color: #333;
         }
-        /* 新增：页面标题样式 */
         .page-title {
             text-align: center;
             font-size: 22px;
@@ -43,21 +42,19 @@
             color: #333;
             white-space: nowrap;
         }
-        /* 新增：输入框容器，用于包裹输入框和单位 */
         .input-box {
             display: flex;
             align-items: center;
             justify-content: flex-end;
             width: 60%;
         }
-        /* 修改：隐藏原生数字输入框的上下调节按钮 */
         input[type="number"]::-webkit-inner-spin-button,
         input[type="number"]::-webkit-outer-spin-button {
             -webkit-appearance: none;
             margin: 0;
         }
         input[type="number"] {
-            -moz-appearance: textfield; /* 针对Firefox */
+            -moz-appearance: textfield; 
             border: none;
             outline: none;
             text-align: right;
@@ -70,12 +67,36 @@
             color: #ccc;
             font-size: 15px;
         }
-        /* 新增：单位后缀样式 */
         .unit {
             font-size: 16px;
             color: #333;
             margin-left: 6px;
             font-weight: 500;
+        }
+        .live-preview {
+            display: none; 
+            background-color: #f0f9eb; 
+            padding: 12px 16px;
+            border-radius: 8px;
+            margin: -10px 0 16px 0;
+            justify-content: space-between;
+            align-items: center;
+            border-left: 4px solid #07c160;
+            animation: fadeIn 0.3s ease;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-5px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .live-preview label {
+            font-size: 14px;
+            color: #07c160;
+            font-weight: bold;
+        }
+        .live-preview .live-val {
+            font-size: 18px;
+            color: #07c160;
+            font-weight: bold;
         }
         .btn {
             width: 100%;
@@ -153,17 +174,25 @@
         <div class="input-row">
             <label>成本价</label>
             <div class="input-box">
-                <input type="number" id="cost" placeholder="输入金额">
+                <input type="number" id="cost" placeholder="输入金额" oninput="liveCalculateY()">
                 <span class="unit">元</span>
             </div>
         </div>
         <div class="input-row">
             <label>中标价</label>
             <div class="input-box">
-                <input type="number" id="bid" placeholder="输入金额">
+                <input type="number" id="bid" placeholder="输入金额" oninput="liveCalculateY()">
                 <span class="unit">元</span>
             </div>
         </div>
+    </div>
+
+    <div class="live-preview" id="livePreviewRow">
+        <label>目前总空间 (Y)</label>
+        <span class="live-val" id="liveYValue">0.00%</span>
+    </div>
+
+    <div class="form-group">
         <div class="input-row">
             <label>我司留点</label>
             <div class="input-box">
@@ -179,14 +208,10 @@
         
         <div class="result-card">
             <div class="card-title">
-                <span>算法一：中标价倒推</span>
+                <span>算法一：成本价顺推</span>
             </div>
             <div class="card-desc">
-                说明：总空间 = (中标价-成本价)/中标价。此算法从中标价向下扣减，先刨除总空间与我司留点之间的差额，剩余作为销价。
-            </div>
-            <div class="result-item">
-                <span>总点数 (Y)</span>
-                <span class="val" style="color:#333;" id="res1-y">0.00%</span>
+                说明：销价 = 成本 / (1 - 我司留点)。此算法直接以成本为基数向上加价，确保这笔订单中，我司实际获得的毛利率精准等于设定的留点数值。
             </div>
             <div class="result-item">
                 <span>最终销价</span>
@@ -200,14 +225,10 @@
 
         <div class="result-card alt">
             <div class="card-title">
-                <span>算法二：成本价顺推</span>
+                <span>算法二：中标价倒推</span>
             </div>
             <div class="card-desc">
-                说明：销价 = 成本 / (1 - 我司留点)。此算法直接以成本为基数向上加价，确保这笔订单中，我司实际获得的毛利率精准等于设定的留点数值。
-            </div>
-            <div class="result-item">
-                <span>总点数 (Y)</span>
-                <span class="val" style="color:#333;" id="res2-y">0.00%</span>
+                说明：总空间 = (中标价-成本价)/中标价。此算法从中标价向下扣减，先刨除总空间与我司留点之间的差额，剩余作为销价。
             </div>
             <div class="result-item">
                 <span>最终销价</span>
@@ -222,6 +243,21 @@
     </div>
 
 <script>
+    function liveCalculateY() {
+        const cost = parseFloat(document.getElementById('cost').value);
+        const bid = parseFloat(document.getElementById('bid').value);
+        const livePreviewRow = document.getElementById('livePreviewRow');
+        const liveYValue = document.getElementById('liveYValue');
+
+        if (!isNaN(cost) && !isNaN(bid) && bid > 0) {
+            const y = (bid - cost) / bid;
+            liveYValue.innerText = (y * 100).toFixed(2) + '%';
+            livePreviewRow.style.display = 'flex'; 
+        } else {
+            livePreviewRow.style.display = 'none'; 
+        }
+    }
+
     function calculate() {
         const cost = parseFloat(document.getElementById('cost').value);
         const bid = parseFloat(document.getElementById('bid').value);
@@ -240,35 +276,29 @@
             return;
         }
 
-        // 统一计算总点数 Y
         const x = retainInput / 100;
         const y = (bid - cost) / bid; 
-        const yDisplay = (y * 100).toFixed(2) + '%';
 
-        // ===== 算法一：中标价倒推 =====
-        const sellPrice1 = bid * (1 - (y - x));
+        // ===== 算法一：成本价顺推 =====
+        const sellPrice1 = cost / (1 - x);
         let sellMargin1 = 0;
         if (sellPrice1 > 0) {
             sellMargin1 = (sellPrice1 - cost) / sellPrice1;
         }
 
-        document.getElementById('res1-y').innerText = yDisplay;
         document.getElementById('res1-price').innerText = sellPrice1.toFixed(2) + ' 元';
         document.getElementById('res1-margin').innerText = (sellMargin1 * 100).toFixed(2) + '%';
 
-        // ===== 算法二：成本价顺推 =====
-        const sellPrice2 = cost / (1 - x);
+        // ===== 算法二：中标价倒推 =====
+        const sellPrice2 = bid * (1 - (y - x));
         let sellMargin2 = 0;
         if (sellPrice2 > 0) {
             sellMargin2 = (sellPrice2 - cost) / sellPrice2;
         }
-
-        // 算法二同样展示总点数 Y
-        document.getElementById('res2-y').innerText = yDisplay; 
+        
         document.getElementById('res2-price').innerText = sellPrice2.toFixed(2) + ' 元';
         document.getElementById('res2-margin').innerText = (sellMargin2 * 100).toFixed(2) + '%';
 
-        // 显示结果区域
         document.getElementById('resultContainer').style.display = 'block';
     }
 </script>
